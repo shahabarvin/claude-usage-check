@@ -1,12 +1,22 @@
 # Prints the current Claude plan usage (weekly / 5-hour) by making one tiny
 # headless Haiku call and reading the rate_limit_event from the stream output.
 
-# A CLI on PATH can be too old to emit rate_limit_event, so prefer the newest
-# binary bundled with the VS Code extension.
-$exe = Get-ChildItem "$HOME\.vscode\extensions" -Directory -Filter 'anthropic.claude-code-*' -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending |
-    ForEach-Object { Join-Path $_.FullName 'resources\native-binary\claude.exe' } |
-    Where-Object { Test-Path $_ } | Select-Object -First 1
+# Prefer the binary of the Claude Code session running this script: Claude Code
+# sets CLAUDE_CODE_EXECPATH for the commands it runs. It can also be node, so it
+# must answer --version as Claude Code. Next, a CLI on PATH can be too old to
+# emit rate_limit_event, so the newest binary bundled with the VS Code extension
+# comes before it.
+$exe = $null
+if ($env:CLAUDE_CODE_EXECPATH -and (Test-Path -LiteralPath $env:CLAUDE_CODE_EXECPATH)) {
+    $version = & $env:CLAUDE_CODE_EXECPATH --version 2>$null | Select-Object -First 1
+    if ($version -like '*Claude Code*') { $exe = $env:CLAUDE_CODE_EXECPATH }
+}
+if (-not $exe) {
+    $exe = Get-ChildItem "$HOME\.vscode\extensions" -Directory -Filter 'anthropic.claude-code-*' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending |
+        ForEach-Object { Join-Path $_.FullName 'resources\native-binary\claude.exe' } |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
 if (-not $exe) { $exe = (Get-Command claude -ErrorAction SilentlyContinue).Source }
 if (-not $exe -and (Test-Path "$HOME\.local\bin\claude.exe")) { $exe = "$HOME\.local\bin\claude.exe" }
 if (-not $exe) { 'Claude Code binary not found.'; exit 1 }

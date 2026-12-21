@@ -16,11 +16,21 @@ Windows (PowerShell):
 
 Start a new Claude Code session, then ask "how much usage is left?" or set a budget in your task.
 
+## Use in a Claude Code cloud session
+
+A cloud session starts on a fresh machine, so a personal skill is not there. Paste this into the session:
+
+    Clone https://github.com/shahabarvin/claude-usage-check into ~/.claude/skills/usage-check, follow its SKILL.md and check my usage.
+
+To have it in every cloud session of a repository, copy this folder into that repository as `.claude/skills/usage-check/` and commit it.
+
 ## How it works
 
 Claude Code in headless mode (`claude -p --output-format stream-json --verbose`) emits a `rate_limit_event` line that contains the plan usage. The script makes one tiny Haiku call and prints that value.
 
-- Needs a recent Claude Code version. 2.1.306 works, 2.0.62 is too old.
+- Needs a recent Claude Code version. 2.1.306 and 2.1.333 work, 2.0.62 is too old.
+- The script first uses the binary of the session that runs it (`CLAUDE_CODE_EXECPATH`), so it also works where `claude` is not on PATH.
+- When no usage comes back, the shell script prints what it tried and why it failed.
 - Each check costs one small Haiku message.
 - Usually only the weekly window is reported.
 - The number is for the account logged in on the machine where it runs.
