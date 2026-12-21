@@ -4,7 +4,8 @@
 Free sources first: local files that Claude Code or usage-guard already keep.
   1. Claude Code's own cache in ~/.claude.json (cachedUsageUtilization), when it
      belongs to the account that is logged in now.
-  2. usage-guard's cache (plugins/data/usage-guard*/usage.json), if installed.
+  2. The automatic guard's cache: this plugin's hooks (plugins/data/usage-check*), or
+     the separate usage-guard plugin (plugins/data/usage-guard*).
   3. This script's own cache of its last paid check.
 Only when every free reading of the 5-hour and weekly limits is older than the
 allowed age does it pay for one tiny headless `claude -p` call (about 2,000 Haiku
@@ -160,21 +161,35 @@ def from_claude_code(cj, account):
     return out
 
 
-def from_usage_guard():
+# Data folders of the automatic guard: this plugin's hooks, or the separate usage-guard plugin.
+GUARD_DIRS = (("usage-check*", "automatic guard"), ("usage-guard*", "usage-guard"))
+
+
+def from_guard():
     out = []
-    pattern = os.path.join(config_dir(), "plugins", "data", "usage-guard*", "usage.json")
-    for path in glob.glob(pattern):
-        state = read_json(path)
-        if not isinstance(state, dict):
-            continue
-        for name, w in (state.get("windows") or {}).items():
-            if isinstance(w, dict) and isinstance(w.get("pct"), (int, float)) and w.get("t"):
-                out.append(reading(name, w["pct"], w.get("resets_at"), w["t"], "usage-guard (%s)" % (w.get("src") or "?")))
+    for pattern, who in GUARD_DIRS:
+        for path in glob.glob(os.path.join(config_dir(), "plugins", "data", pattern, "usage.json")):
+            state = read_json(path)
+            if not isinstance(state, dict):
+                continue
+            for name, w in (state.get("windows") or {}).items():
+                if isinstance(w, dict) and isinstance(w.get("pct"), (int, float)) and w.get("t"):
+                    out.append(reading(name, w["pct"], w.get("resets_at"), w["t"], "%s (%s)" % (who, w.get("src") or "?")))
     return out
 
 
-def usage_guard_installed():
-    return bool(glob.glob(os.path.join(config_dir(), "plugins", "data", "usage-guard*")))
+def guard_active(now=None):
+    """True when the automatic guard's hooks ran in the last day: they write session state on
+    every prompt and tool call, so an uninstalled guard's leftover folder doesn't count."""
+    now = now or time.time()
+    for pattern, _ in GUARD_DIRS:
+        for d in glob.glob(os.path.join(config_dir(), "plugins", "data", pattern, "sessions")):
+            try:
+                if any(now - os.path.getmtime(os.path.join(d, f)) < 86400 for f in os.listdir(d)):
+                    return True
+            except OSError:
+                continue
+    return False
 
 
 def from_own_cache(account):
@@ -381,7 +396,7 @@ def main(argv):
     now = time.time()
     cj = read_json(claude_json_path()) or {}
     account = (cj.get("oauthAccount") or {}).get("accountUuid")
-    best = merge(from_claude_code(cj, account) + from_usage_guard() + from_own_cache(account), now)
+    best = merge(from_claude_code(cj, account) + from_guard() + from_own_cache(account), now)
 
     paid, error = False, None
     if fresh or (not cached_only and is_stale(best, now, max_age_min * 60)):
@@ -407,7 +422,7 @@ def main(argv):
 
     if as_json:
         print(json.dumps({"windows": rows, "paid_check": paid, "error": error,
-                          "usage_guard_installed": usage_guard_installed()}))
+                          "guard_active": guard_active(now)}))
         return 0 if rows else 1
     if not rows:
         print("No reading available." + (" " + error if error else " Run without --cached for one paid check."))
@@ -427,8 +442,10 @@ def main(argv):
     print("cost: %s" % ("one paid check, about 2,000 Haiku input tokens" if paid else "none (local readings)"))
     if error:
         print("note: the paid check failed, so older readings are shown: %s" % error)
-    if usage_guard_installed():
-        print("usage-guard is installed: it warns Claude automatically at its thresholds.")
+    if guard_active(now):
+        print("automatic guard: active (it warns Claude at 75%, 95% and 98% by default and keeps these readings fresh).")
+    else:
+        print("automatic guard: not active in this setup (check at checkpoints yourself).")
     return 0
 
 

@@ -1,0 +1,79 @@
+{
+  "name": "usage-check",
+  "displayName": "Usage Check",
+  "version": "2.0.0",
+  "description": "Know your Claude plan usage (5-hour, weekly, per-model and team limits) at almost no token cost, and have Claude warned and handed off automatically before the limit cuts it off. Never reads your credentials.",
+  "author": {
+    "name": "Shahab Avin"
+  },
+  "repository": "https://github.com/shahabarvin/claude-usage-check",
+  "keywords": [
+    "usage",
+    "rate-limit",
+    "handoff",
+    "checkpoint",
+    "budget"
+  ],
+  "userConfig": {
+    "wrapup_pct": {
+      "type": "number",
+      "title": "Wrap-up threshold (%)",
+      "description": "Usage % of any limit window at which Claude stops starting new work and hands off.",
+      "default": 95,
+      "min": 10,
+      "max": 100
+    },
+    "critical_pct": {
+      "type": "number",
+      "title": "Critical threshold (%)",
+      "description": "Usage % at which Claude must hand off immediately.",
+      "default": 98,
+      "min": 10,
+      "max": 100
+    },
+    "notice_pct": {
+      "type": "number",
+      "title": "Notice threshold (%)",
+      "description": "Usage % at which Claude is told, once, how much of the limit is used. Informational only; it changes nothing.",
+      "default": 75,
+      "min": 1,
+      "max": 100
+    },
+    "handoff_file": {
+      "type": "string",
+      "title": "Hand-off file",
+      "description": "Repo-relative path of the hand-off note any agent (Claude, Codex, a human) can resume from.",
+      "default": "HANDOFF.md"
+    },
+    "wrapup_policy": {
+      "type": "string",
+      "title": "Wrap-up policy",
+      "description": "incremental: write the hand-off early, then keep working in small committed steps until critical (uses the remaining budget). stop: hand off and stop starting work at wrap-up.",
+      "default": "incremental"
+    },
+    "auto_commit": {
+      "type": "boolean",
+      "title": "Commit a WIP checkpoint on hand-off",
+      "description": "Ask Claude to commit its work-in-progress plus the hand-off note before the limit.",
+      "default": true
+    },
+    "block_subagents": {
+      "type": "boolean",
+      "title": "Block new subagents near the limit",
+      "description": "Deny spawning subagents once wrap-up is reached; they would likely be cut off.",
+      "default": true
+    },
+    "api_fallback": {
+      "type": "boolean",
+      "title": "Read the usage endpoint with your login token (off)",
+      "description": "Off by default: when on and the status line tap isn't live, read the limits from the endpoint /usage uses, with your Claude Code login token. The headless check needs no token.",
+      "default": false
+    },
+    "headless_fallback": {
+      "type": "boolean",
+      "title": "Ask Claude Code for the limits (no token read)",
+      "description": "When no free reading is fresh, run a tiny background `claude -p` call that reports the limits itself: about 2,000 Haiku input tokens, at most every 10 min while Claude works. Reads no credentials.",
+      "default": true
+    }
+  }
+}

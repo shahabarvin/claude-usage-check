@@ -88,13 +88,19 @@ class Sources(TempConfig):
         r = {x["name"]: x["pct"] for x in usage.from_claude_code(cc_cache(limits=False), "acct-1")}
         self.assertEqual(r, {"five_hour": 3.2, "seven_day": 7.4})
 
-    def test_usage_guard_cache(self):
-        self.write("plugins/data/usage-guard-x/usage.json", {"windows": {
+    def test_guard_caches(self):
+        self.write("plugins/data/usage-check-skills-dir/usage.json", {"windows": {
             "five_hour": {"pct": 91.0, "resets_at": NOW + 600, "t": NOW - 60, "src": "headless"}}})
-        r = usage.from_usage_guard()
-        self.assertEqual(len(r), 1)
-        self.assertEqual(r[0]["source"], "usage-guard (headless)")
-        self.assertTrue(usage.usage_guard_installed())
+        self.write("plugins/data/usage-guard-x/usage.json", {"windows": {
+            "seven_day": {"pct": 40.0, "resets_at": NOW + 86400, "t": NOW - 60, "src": "api"}}})
+        sources = sorted(r["source"] for r in usage.from_guard())
+        self.assertEqual(sources, ["automatic guard (headless)", "usage-guard (api)"])
+
+    def test_guard_active_only_when_its_hooks_ran_lately(self):
+        self.assertFalse(usage.guard_active(NOW))
+        self.write("plugins/data/usage-check-skills-dir/sessions/s1.json", {"t": NOW})
+        self.assertTrue(usage.guard_active(time.time()))
+        self.assertFalse(usage.guard_active(time.time() + 2 * 86400))  # a leftover folder doesn't count
 
     def test_merge_keeps_freshest_and_drops_reset_windows(self):
         old = usage.reading("five_hour", 10, NOW + 3600, NOW - 900, "a")
