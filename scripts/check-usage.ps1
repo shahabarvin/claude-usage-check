@@ -21,9 +21,17 @@ if (-not $exe) { $exe = (Get-Command claude -ErrorAction SilentlyContinue).Sourc
 if (-not $exe -and (Test-Path "$HOME\.local\bin\claude.exe")) { $exe = "$HOME\.local\bin\claude.exe" }
 if (-not $exe) { 'Claude Code binary not found.'; exit 1 }
 
+# "Slim" keeps the check small: about 2,000 input tokens instead of about 45,000
+# (no Claude Code system prompt, tools, MCP servers or skills), no hooks, and no
+# transcript on disk. If it reports nothing (for example a version that does not
+# know one of the flags), the original call runs once.
+$base = @('-p', 'reply with just: ok', '--model', 'haiku', '--output-format', 'stream-json', '--verbose')
+$slim = @('--effort', 'low', '--system-prompt', 'Reply with ok.', '--tools', '', '--strict-mcp-config',
+    '--disable-slash-commands', '--no-session-persistence', '--settings', '{"disableAllHooks":true}')
 Push-Location ([IO.Path]::GetTempPath())
 try {
-    $lines = & $exe -p 'reply with just: ok' --model haiku --output-format stream-json --verbose 2>$null
+    $lines = & $exe @base @slim 2>$null
+    if (-not ($lines -match '"type":"rate_limit_event"')) { $lines = & $exe @base 2>$null }
 } finally { Pop-Location }
 
 $windows = @{}

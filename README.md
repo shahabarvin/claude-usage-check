@@ -31,7 +31,8 @@ Claude Code in headless mode (`claude -p --output-format stream-json --verbose`)
 - Needs a recent Claude Code version. 2.1.306 and 2.1.333 work, 2.0.62 is too old.
 - The script first uses the binary of the session that runs it (`CLAUDE_CODE_EXECPATH`), so it also works where `claude` is not on PATH.
 - When no usage comes back, the shell script prints what it tried and why it failed.
-- Each check costs one small Haiku message.
+- Each check costs one small Haiku message: about 2,000 input tokens. The call runs without hooks and writes no transcript.
+- Model-specific weekly limits (such as `seven_day_opus`) are printed when the plan has them.
 - Usually only the weekly window is reported.
 - The number is for the account logged in on the machine where it runs.
 

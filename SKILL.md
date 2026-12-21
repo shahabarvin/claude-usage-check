@@ -24,7 +24,7 @@ Output:
     status: allowed_warning
     seven_day: 87% used, resets 2026-11-18 04:00 (local)
 
-- `seven_day` is the weekly limit, `five_hour` is the session limit.
+- `seven_day` is the weekly limit, `five_hour` is the session limit. Model-specific weekly limits, such as `seven_day_opus` or `seven_day_sonnet`, appear when the plan has them.
 - Usually only the weekly window is returned. A missing `five_hour` line is normal, so say that you could not read it instead of guessing.
 - `status` is `allowed`, `allowed_warning` (past 75%), or a rejected state when the limit is hit.
 - The reset time is in the machine's time zone. The shell script prints the zone name after it, for example `UTC`.
@@ -45,7 +45,7 @@ When the user sets a limit such as "continue until 98%":
 
 1. Check once before starting. If usage is already at or over the limit, stop and say so.
 2. Check again at natural checkpoints: after each finished unit of work, and before starting anything large. Check more often as usage gets close to the limit, because one long step can add several percent.
-3. Each check costs one small Haiku message, so do not check after every tool call.
+3. Each check costs one small Haiku message (about 2,000 input tokens), so do not check after every tool call.
 4. When usage reaches the limit, stop at the next safe point: leave the work in a consistent state, then report what is done, what is left, the current percent, and the reset time.
 5. If a check fails or returns no data, tell the user. Do not assume there is budget left.
 
@@ -62,5 +62,6 @@ To check by hand, run the underlying command from a temporary directory and read
 
 - `rate_limit_info.unifiedWindows.<window>.utilization` is a fraction (0.87 means 87%).
 - `rate_limit_info.unifiedWindows.<window>.resetsAt` is the reset time in Unix epoch seconds.
+- Both scripts first make a slim call (`--system-prompt`, `--tools ''`, `--strict-mcp-config`, `--disable-slash-commands`, `--no-session-persistence`, hooks off through `--settings`), and repeat the plain call above once if the slim one reports nothing.
 - Both scripts first try the binary of the session that runs them (`CLAUDE_CODE_EXECPATH`), then the binary bundled with the VS Code extension (`~/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude`, `claude.exe` on Windows), `claude` on PATH and `~/.local/bin/claude`.
 - The number is for the account that binary is logged in with.

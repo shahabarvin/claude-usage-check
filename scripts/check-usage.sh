@@ -24,6 +24,23 @@ $HOME/.local/bin/claude"
 err_file=$(mktemp 2>/dev/null) || err_file="./check-usage-$$.err"
 trap 'rm -f "$err_file"' EXIT
 
+# One check. "slim" keeps it small: about 2,000 input tokens instead of about
+# 45,000 (no Claude Code system prompt, tools, MCP servers or skills), no hooks,
+# and no transcript on disk. "plain" is the original call, for versions that do
+# not know one of the slim flags. stdin is /dev/null because claude -p reads
+# stdin, which in the loop below is the candidate list.
+run_check() {
+  if [ "$2" = slim ]; then
+    "$1" -p 'reply with just: ok' --model haiku --output-format stream-json --verbose \
+      --effort low --system-prompt 'Reply with ok.' --tools '' --strict-mcp-config \
+      --disable-slash-commands --no-session-persistence --settings '{"disableAllHooks":true}' \
+      </dev/null 2>"$err_file"
+  else
+    "$1" -p 'reply with just: ok' --model haiku --output-format stream-json --verbose \
+      </dev/null 2>"$err_file"
+  fi
+}
+
 tried=
 report=
 events=
@@ -32,15 +49,18 @@ while IFS= read -r exe; do
   printf '%s\n' "$tried" | grep -Fxq "$exe" && continue
   tried="$tried
 $exe"
-  # stdin from /dev/null: claude -p reads stdin, which in this loop is the list.
   version=$("$exe" --version </dev/null 2>/dev/null | head -n 1)
   case "$version" in
     *"Claude Code"*) ;;
     *) report="$report
 tried $exe: not a Claude Code binary"; continue ;;
   esac
-  out=$("$exe" -p 'reply with just: ok' --model haiku --output-format stream-json --verbose </dev/null 2>"$err_file")
+  out=$(run_check "$exe" slim)
   events=$(printf '%s\n' "$out" | grep '"type":"rate_limit_event"')
+  if [ -z "$events" ]; then
+    out=$(run_check "$exe" plain)
+    events=$(printf '%s\n' "$out" | grep '"type":"rate_limit_event"')
+  fi
   [ -n "$events" ] && break
   source=$(printf '%s\n' "$out" | grep -o '"apiKeySource":"[^"]*"' | head -n 1 | cut -d'"' -f4)
   result=$(printf '%s\n' "$out" | grep '"type":"result"' | grep -o '"result":"[^"]*"' | head -n 1 | cut -d'"' -f4)
