@@ -7,6 +7,7 @@
     "name": "Shahab Avin"
   },
   "repository": "https://github.com/shahabarvin/claude-usage-check",
+  "license": "MIT",
   "keywords": [
     "usage",
     "rate-limit",

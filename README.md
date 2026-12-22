@@ -91,6 +91,10 @@ Claude Code in headless mode (`claude -p --output-format stream-json --verbose`)
 
 The automatic guard is based on [usage-guard](https://github.com/MohammadMD1383/claude-plugins/tree/main/plugins/usage-guard) by MohammadMD1383, used and changed under the MIT License; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The headless method is also offered to usage-guard itself ([PR #9](https://github.com/MohammadMD1383/claude-plugins/pull/9)).
 
+## License
+
+MIT, Copyright (c) 2026 Shahab Avin; see [LICENSE](LICENSE). The parts based on usage-guard keep their own MIT notice in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ## Author
 
 Shahab Avin
